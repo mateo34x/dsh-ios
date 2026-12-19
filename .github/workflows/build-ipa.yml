@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/build-ipa.yml'
+      - 'ish-arm64/**'
+      - 'app/**'
+      - 'scripts/**'
+      - 'rootfs/**'
 permissions:
   contents: read
 jobs:
