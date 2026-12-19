@@ -20,9 +20,10 @@ jobs:
           if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
           xcodebuild -version
           test "$(uname -m)" = arm64
-          brew install meson ninja lld
+          brew install meson ninja lld libarchive pkgconf
           gem list -i xcodeproj || gem install xcodeproj --no-document
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          echo "PKG_CONFIG_PATH=$(brew --prefix libarchive)/lib/pkgconfig" >> "$GITHUB_ENV"
       - name: Build guest
         run: |
           make rootfs
