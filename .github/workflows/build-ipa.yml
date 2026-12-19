@@ -1,0 +1,53 @@
+name: Build DSH IPA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-ipa.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and install dependencies
+        run: |
+          set -e
+          ls /Applications
+          XCODE=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          xcodebuild -version
+          test "$(uname -m)" = arm64
+          brew install meson ninja lld
+          gem list -i xcodeproj || gem install xcodeproj --no-document
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+      - name: Build guest
+        run: |
+          make rootfs
+          test -s build/root.tar.gz
+      - name: Build unsigned app
+        run: |
+          make project
+          xcodebuild -project DSH.xcodeproj -scheme DSH -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= DEVELOPMENT_TEAM= DSH_DEVELOPMENT_TEAM= build
+      - name: Package and verify
+        run: |
+          APP=build/derived/Build/Products/Release-iphoneos/DSH.app
+          test -s "$APP/DSH"
+          test -s "$APP/root.tar.gz"
+          mkdir -p dist/Payload
+          ditto "$APP" dist/Payload/DSH.app
+          cd dist
+          zip -qry DSHIOS.ipa Payload
+          unzip -t DSHIOS.ipa
+          test -s DSHIOS.ipa
+          shasum -a 256 DSHIOS.ipa > DSHIOS.ipa.sha256
+          ls -lh DSHIOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSHIOS-unsigned
+          path: |
+            dist/DSHIOS.ipa
+            dist/DSHIOS.ipa.sha256
+          if-no-files-found: error
